@@ -19,7 +19,7 @@ export default function LegalNoticePage() {
             <br />
             E-Mail: info@holzvanta.de
             <br />
-            Telefon: +34 727 74 54 78
+            Telefon: +49 1525 5651207
           </p>
           <p>
             Vor der endgültigen Veröffentlichung muss der Verantwortliche die
