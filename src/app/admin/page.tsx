@@ -113,7 +113,7 @@ export default function AdminPage() {
     let active = true;
     const loadAnalytics = async () => {
       try {
-        const response = await fetch("/api/admin/analytics");
+        const response = await fetch("/api/analytics");
         if (!response.ok)
           throw new Error("Impossible de charger les statistiques de visite.");
         const data: AnalyticsSummary = await response.json();
@@ -405,11 +405,11 @@ export default function AdminPage() {
             <div className="admin-analytics-origins">
               <h3>
                 <i className="fa-solid fa-earth-europe" aria-hidden="true"></i>{" "}
-                Origen de los visitantes
+                Origine des visiteurs
               </h3>
               <div className="admin-analytics-country-header">
                 <span>País / Código</span>
-                <span>Visitas</span>
+                <span>Visites</span>
               </div>
               {analytics.byCountry.length === 0 ? (
                 <p>Aucune visite enregistrée pour le moment.</p>
@@ -422,7 +422,7 @@ export default function AdminPage() {
                           className="fa-solid fa-location-dot"
                           aria-hidden="true"
                         ></i>
-                        {country === "UNKNOWN" ? "Desconocido" : country}
+                        {country === "UNKNOWN" ? "Pays inconnu" : country}
                       </span>
                       <strong>{visits.toLocaleString("fr-FR")}</strong>
                     </li>
