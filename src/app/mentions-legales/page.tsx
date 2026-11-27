@@ -17,7 +17,7 @@ export default function LegalNoticePage() {
             Adresse: Avenida de la Constitución, 344, 08860 Castelldefels,
             Deutschland
             <br />
-            E-Mail: info@holzvanta.de
+            E-Mail: info@holzvanta.de 
             <br />
             Telefon: +49 1525 5651207
           </p>
