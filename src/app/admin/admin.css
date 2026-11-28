@@ -293,6 +293,34 @@
   list-style: none;
 }
 
+.admin-analytics-country-details > summary {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.75rem 0;
+  color: #374151;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-analytics-country-details > summary span {
+  color: #0875f5;
+}
+
+.admin-order-status {
+  max-width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #0875f5;
+  border-radius: 6px;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+}
+
+.admin-order-status:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .admin-analytics-country-header,
 .admin-analytics-countries li {
   display: flex;

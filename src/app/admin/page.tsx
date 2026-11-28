@@ -66,6 +66,8 @@ export default function AdminPage() {
     });
   const [savingBankTransfer, setSavingBankTransfer] = useState(false);
   const [bankTransferMessage, setBankTransferMessage] = useState("");
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [orderStatusError, setOrderStatusError] = useState("");
 
   useEffect(() => {
     fetch("/api/admin/check")
@@ -181,6 +183,27 @@ export default function AdminPage() {
       console.error("Erreur lors du chargement des commandes :", err);
     } finally {
       setLoadingOrders(false);
+    }
+  };
+
+  const updateOrderStatus = async (orderId: string, status: string) => {
+    setUpdatingOrderId(orderId);
+    setOrderStatusError("");
+    try {
+      const response = await fetch("/api/admin/orders/status", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, status }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Modification impossible.");
+      setOrders((current) => current.map((order) =>
+        order.id === orderId ? { ...order, status: data.status } : order,
+      ));
+    } catch (error) {
+      setOrderStatusError(error instanceof Error ? error.message : "Modification impossible.");
+    } finally {
+      setUpdatingOrderId(null);
     }
   };
 
@@ -414,7 +437,10 @@ export default function AdminPage() {
               {analytics.byCountry.length === 0 ? (
                 <p>Aucune visite enregistrée pour le moment.</p>
               ) : (
-                <ul className="admin-analytics-countries">
+                <details className="admin-analytics-country-details">
+                  <summary>Pays / code <span>{analytics.byCountry.length} pays</span></summary>
+                  <div className="admin-analytics-country-header"><span>Pays / code</span><span>Visites</span></div>
+                  <ul className="admin-analytics-countries">
                   {analytics.byCountry.map(({ country, visits }) => (
                     <li key={country}>
                       <span>
@@ -427,7 +453,8 @@ export default function AdminPage() {
                       <strong>{visits.toLocaleString("fr-FR")}</strong>
                     </li>
                   ))}
-                </ul>
+                  </ul>
+                </details>
               )}
             </div>
           </div>
@@ -518,6 +545,7 @@ export default function AdminPage() {
         <div className="admin-empty-state">Aucune commande disponible.</div>
       ) : (
         <div className="admin-table-wrapper">
+          {orderStatusError && <p className="admin-payment-message" role="alert">{orderStatusError}</p>}
           <table className="admin-table">
             <thead>
               <tr>
@@ -577,9 +605,19 @@ export default function AdminPage() {
                     {new Date(order.createdAt).toLocaleDateString("fr-CH")}
                   </td>
                   <td>
-                    <span className={`admin-badge admin-badge-${order.status}`}>
-                      {order.status === "pending" ? "En attente" : order.status}
-                    </span>
+                    <select
+                      className="admin-order-status"
+                      aria-label={`Statut de la commande ${order.id}`}
+                      value={order.status}
+                      disabled={updatingOrderId === order.id}
+                      onChange={(event) => void updateOrderStatus(order.id, event.target.value)}
+                    >
+                      <option value="pending">En attente</option>
+                      <option value="paid">Payé (reçu validé)</option>
+                      <option value="shipped">Expédiée</option>
+                      <option value="cancelled">Annulée</option>
+                    </select>
+                    {updatingOrderId === order.id && <span className="admin-customer-sub">Enregistrement...</span>}
                   </td>
                 </tr>
               ))}
