@@ -26,7 +26,7 @@ const features: Feature[] = [
     icon: "fa-solid fa-shield-halved",
     title: "Sichere Zahlungsmethoden",
     description:
-      "Wählen Sie beim Bezahlen zwischen Kreditkarte, Bizum und Banküberweisung.",
+      "Bezahlen Sie Ihre Bestellung sicher per Banküberweisung.",
   },
   {
     icon: "fa-solid fa-headset",

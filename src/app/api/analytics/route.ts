@@ -3,6 +3,7 @@ import { desc, sql, sum } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { analyticsVisits } from "@/lib/schema";
+import { verifyAdminToken } from "@/lib/admin-auth";
 
 function getCountryCode(request: Request) {
   const country =
@@ -53,10 +54,7 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
-  if (
-    (await cookies()).get("admin_token")?.value !==
-    "authenticated_admin_holz_session"
-  ) {
+  if (!verifyAdminToken((await cookies()).get("admin_token")?.value)) {
     return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
   }
 

@@ -18,14 +18,18 @@ interface Order {
   status: string;
   paymentMethod: string;
   paymentStatus: string;
-  stripeSessionId?: string | null;
   createdAt: string;
+  trackingNumber?: string | null;
 }
 
-interface BizumSettings {
-  recipientName: string;
-  phoneNumber: string;
-  enabled: boolean;
+interface AdminNotification {
+  id: string;
+  type: string;
+  orderId: string;
+  title: string;
+  message: string;
+  readAt: string | null;
+  createdAt: string;
 }
 
 interface AnalyticsSummary {
@@ -48,13 +52,6 @@ export default function AdminPage() {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
-  const [bizumSettings, setBizumSettings] = useState<BizumSettings>({
-    recipientName: "",
-    phoneNumber: "",
-    enabled: false,
-  });
-  const [savingBizum, setSavingBizum] = useState(false);
-  const [bizumMessage, setBizumMessage] = useState("");
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [analyticsError, setAnalyticsError] = useState("");
   const [bankTransferSettings, setBankTransferSettings] =
@@ -68,6 +65,8 @@ export default function AdminPage() {
   const [bankTransferMessage, setBankTransferMessage] = useState("");
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [orderStatusError, setOrderStatusError] = useState("");
+  const [notifications, setNotifications] = useState<AdminNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     fetch("/api/admin/check")
@@ -83,14 +82,15 @@ export default function AdminPage() {
             if (ordersResponse.ok) setOrders(await ordersResponse.json());
           })
           .catch(() => undefined);
-        fetch("/api/admin/bizum")
-          .then(async (settingsResponse) => {
-            if (settingsResponse.ok)
-              setBizumSettings(await settingsResponse.json());
+        fetch("/api/admin/notifications")
+          .then(async (response) => {
+            if (response.ok) {
+              const data = await response.json();
+              setNotifications(data.notifications);
+              setUnreadCount(data.unreadCount);
+            }
           })
-          .catch(() =>
-            setBizumMessage("Impossible de charger le paramétrage Bizum."),
-          );
+          .catch(() => undefined);
         fetch("/api/admin/bank-transfer")
           .then(async (settingsResponse) => {
             if (settingsResponse.ok)
@@ -155,8 +155,8 @@ export default function AdminPage() {
       if (res.ok) {
         setIsAuthenticated(true);
         loadOrders();
-        loadBizumSettings();
         loadBankTransferSettings();
+        loadNotifications();
       } else {
         const data = await res.json();
         setLoginError(data.error || "Échec de la connexion");
@@ -186,33 +186,63 @@ export default function AdminPage() {
     }
   };
 
-  const updateOrderStatus = async (orderId: string, status: string) => {
+  const loadNotifications = async () => {
+    try {
+      const response = await fetch("/api/admin/notifications");
+      if (response.ok) {
+        const data = await response.json();
+        setNotifications(data.notifications);
+        setUnreadCount(data.unreadCount);
+      }
+    } catch {
+      // Les notifications restent disponibles au prochain rafraîchissement.
+    }
+  };
+
+  const markNotificationRead = async (id?: string) => {
+    await fetch("/api/admin/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(id ? { id } : { all: true }),
+    });
+    await loadNotifications();
+  };
+
+  const updateOrderStatus = async (
+    orderId: string,
+    status?: string,
+    paymentStatus?: string,
+    trackingNumber?: string,
+  ) => {
     setUpdatingOrderId(orderId);
     setOrderStatusError("");
     try {
       const response = await fetch("/api/admin/orders/status", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId, status }),
+        body: JSON.stringify({
+          orderId,
+          ...(status ? { status } : {}),
+          ...(paymentStatus ? { paymentStatus } : {}),
+          ...(trackingNumber !== undefined ? { trackingNumber } : {}),
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Modification impossible.");
       setOrders((current) => current.map((order) =>
-        order.id === orderId ? { ...order, status: data.status } : order,
+        order.id === orderId
+          ? {
+              ...order,
+              status: data.status,
+              paymentStatus: data.paymentStatus,
+              trackingNumber: data.trackingNumber,
+            }
+          : order,
       ));
     } catch (error) {
       setOrderStatusError(error instanceof Error ? error.message : "Modification impossible.");
     } finally {
       setUpdatingOrderId(null);
-    }
-  };
-
-  const loadBizumSettings = async () => {
-    try {
-      const response = await fetch("/api/admin/bizum");
-      if (response.ok) setBizumSettings(await response.json());
-    } catch {
-      setBizumMessage("Impossible de charger le paramétrage Bizum.");
     }
   };
 
@@ -255,29 +285,6 @@ export default function AdminPage() {
     }
   };
 
-  const saveBizumSettings = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setSavingBizum(true);
-    setBizumMessage("");
-    try {
-      const response = await fetch("/api/admin/bizum", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(bizumSettings),
-      });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(data.error || "Enregistrement impossible.");
-      setBizumSettings(data);
-      setBizumMessage("Coordonnées Bizum enregistrées.");
-    } catch (error) {
-      setBizumMessage(
-        error instanceof Error ? error.message : "Enregistrement impossible.",
-      );
-    } finally {
-      setSavingBizum(false);
-    }
-  };
 
   if (isAuthenticated === null) {
     return (
@@ -349,63 +356,6 @@ export default function AdminPage() {
           <i className="fa-solid fa-right-from-bracket"></i> Se déconnecter
         </button>
       </div>
-
-      <section className="admin-payment-settings">
-        <h2>Paramétrage du paiement Bizum</h2>
-        <form onSubmit={saveBizumSettings}>
-          <label>
-            Nom du bénéficiaire
-            <input
-              required={bizumSettings.enabled}
-              value={bizumSettings.recipientName}
-              onChange={(event) =>
-                setBizumSettings((current) => ({
-                  ...current,
-                  recipientName: event.target.value,
-                }))
-              }
-              maxLength={120}
-            />
-          </label>
-          <label>
-            Numéro Bizum
-            <input
-              required={bizumSettings.enabled}
-              value={bizumSettings.phoneNumber}
-              onChange={(event) =>
-                setBizumSettings((current) => ({
-                  ...current,
-                  phoneNumber: event.target.value,
-                }))
-              }
-              maxLength={40}
-            />
-          </label>
-          <label className="admin-payment-enabled">
-            <input
-              type="checkbox"
-              checked={bizumSettings.enabled}
-              onChange={(event) =>
-                setBizumSettings((current) => ({
-                  ...current,
-                  enabled: event.target.checked,
-                }))
-              }
-            />
-            Activer Bizum au paiement
-          </label>
-          <button
-            type="submit"
-            className="admin-btn-primary"
-            disabled={savingBizum}
-          >
-            {savingBizum ? "Enregistrement..." : "Enregistrer Bizum"}
-          </button>
-        </form>
-        {bizumMessage && (
-          <p className="admin-payment-message">{bizumMessage}</p>
-        )}
-      </section>
 
       <section className="admin-payment-settings">
         <h2>Origine des visiteurs</h2>
@@ -539,6 +489,47 @@ export default function AdminPage() {
         )}
       </section>
 
+      <section className="admin-payment-settings">
+        <div className="admin-header">
+          <h2>Benachrichtigungen <span className="admin-badge admin-badge-pending">{unreadCount} ungelesen</span></h2>
+          {unreadCount > 0 && (
+            <button type="button" className="admin-btn-primary" onClick={() => void markNotificationRead()}>
+              Alle als gelesen markieren
+            </button>
+          )}
+        </div>
+        {notifications.length === 0 ? (
+          <p>Keine Benachrichtigungen vorhanden.</p>
+        ) : (
+          <div>
+            {notifications.slice(0, 20).map((notification) => (
+              <article key={notification.id} className={notification.readAt ? "admin-notification" : "admin-notification unread"}>
+                <strong>{notification.title}</strong>
+                <p>{notification.message}</p>
+                <small>{new Date(notification.createdAt).toLocaleString("de-DE")}</small>
+                <div>
+                  {notification.orderId && (
+                    <a href={`/admin#order-${notification.orderId}`} onClick={() => void loadOrders()}>
+                      Bestellung öffnen
+                    </a>
+                  )}
+                  {notification.type === "payment_proof" && (
+                    <a href={`/api/admin/orders/${encodeURIComponent(notification.orderId)}/proof`} target="_blank" rel="noopener noreferrer">
+                      Zahlungsnachweis öffnen
+                    </a>
+                  )}
+                  {!notification.readAt && (
+                    <button type="button" onClick={() => void markNotificationRead(notification.id)}>
+                      Als gelesen markieren
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
       {loadingOrders ? (
         <p className="admin-loading">Chargement des commandes...</p>
       ) : orders.length === 0 ? (
@@ -561,7 +552,7 @@ export default function AdminPage() {
             </thead>
             <tbody>
               {orders.map((order) => (
-                <tr key={order.id}>
+                <tr key={order.id} id={`order-${order.id}`}>
                   <td className="admin-order-id">{order.id}</td>
                   <td>
                     <strong>
@@ -587,19 +578,45 @@ export default function AdminPage() {
                     € {order.grandTotal.toFixed(2)}
                   </td>
                   <td>
-                    <strong>
-                      {order.paymentMethod === "bizum"
-                        ? "Bizum"
-                        : order.paymentMethod === "stripe"
-                          ? "Stripe"
-                          : "Virement"}
-                    </strong>
+                    <strong>Banküberweisung</strong>
                     <br />
                     <span
                       className={`admin-badge admin-badge-${order.paymentStatus}`}
                     >
-                      {order.paymentStatus === "paid" ? "Payé" : "En attente"}
+                      {order.paymentStatus === "paid"
+                        ? "Zahlung bestätigt"
+                        : order.paymentStatus === "proof_submitted"
+                          ? "Nachweis eingereicht"
+                          : order.paymentStatus === "rejected"
+                            ? "Nachweis abgelehnt"
+                            : "Zahlung ausstehend"}
                     </span>
+                    <br />
+                    <a
+                      href={`/api/admin/orders/${encodeURIComponent(order.id)}/proof`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Zahlungsnachweis öffnen
+                    </a>
+                    <select
+                      className="admin-order-status"
+                      aria-label={`Zahlungsstatus der Bestellung ${order.id}`}
+                      value={order.paymentStatus}
+                      disabled={updatingOrderId === order.id}
+                      onChange={(event) =>
+                        void updateOrderStatus(
+                          order.id,
+                          undefined,
+                          event.target.value,
+                        )
+                      }
+                    >
+                      <option value="pending">Zahlung ausstehend</option>
+                      <option value="proof_submitted">Nachweis eingereicht</option>
+                      <option value="paid">Zahlung bestätigt</option>
+                      <option value="rejected">Nachweis abgelehnt</option>
+                    </select>
                   </td>
                   <td>
                     {new Date(order.createdAt).toLocaleDateString("fr-CH")}
@@ -612,11 +629,26 @@ export default function AdminPage() {
                       disabled={updatingOrderId === order.id}
                       onChange={(event) => void updateOrderStatus(order.id, event.target.value)}
                     >
-                      <option value="pending">En attente</option>
-                      <option value="paid">Payé (reçu validé)</option>
-                      <option value="shipped">Expédiée</option>
-                      <option value="cancelled">Annulée</option>
+                      <option value="pending">Zahlung ausstehend</option>
+                      <option value="processing">In Bearbeitung</option>
+                      <option value="shipped">Versendet</option>
+                      <option value="delivered">Zugestellt</option>
+                      <option value="cancelled">Storniert</option>
                     </select>
+                    <input
+                      className="admin-order-status"
+                      aria-label={`Sendungsnummer der Bestellung ${order.id}`}
+                      placeholder="Sendungsnummer"
+                      defaultValue={order.trackingNumber || ""}
+                      onBlur={(event) =>
+                        void updateOrderStatus(
+                          order.id,
+                          undefined,
+                          undefined,
+                          event.target.value,
+                        )
+                      }
+                    />
                     {updatingOrderId === order.id && <span className="admin-customer-sub">Enregistrement...</span>}
                   </td>
                 </tr>

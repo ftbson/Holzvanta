@@ -29,6 +29,13 @@
       "when": 1792926000000,
       "tag": "0003_bizum_analytics",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797100000000,
+      "tag": "0004_bank_transfer_orders",
+      "breakpoints": true
     }
   ]
 }

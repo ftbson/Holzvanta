@@ -3,11 +3,11 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { bankTransferSettings } from "@/lib/schema";
 import { getBankTransferSettings } from "@/lib/bank-transfer";
+import { verifyAdminToken } from "@/lib/admin-auth";
 
 async function isAdmin() {
   return (
-    (await cookies()).get("admin_token")?.value ===
-    "authenticated_admin_holz_session"
+    verifyAdminToken((await cookies()).get("admin_token")?.value)
   );
 }
 

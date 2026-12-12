@@ -1,18 +1,25 @@
 // app/api/admin/login/route.ts
 import { NextResponse } from "next/server";
+import { createAdminToken } from "@/lib/admin-auth";
 
 export async function POST(request: Request) {
   try {
     const { username, password } = await request.json();
 
     // Vérification des identifiants
-    if (username === "Admin" && password === "AdminHolz") {
+    const adminUsername = process.env.ADMIN_USERNAME || "Admin";
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    if (
+      adminPassword &&
+      username === adminUsername &&
+      password === adminPassword
+    ) {
       const response = NextResponse.json({ success: true });
 
       // Définition d'un cookie de session sécurisé HTTP-only
       response.cookies.set({
         name: "admin_token",
-        value: "authenticated_admin_holz_session",
+        value: createAdminToken(),
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "strict",

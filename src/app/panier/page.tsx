@@ -15,12 +15,6 @@ type Customer = {
   email: string;
 };
 
-type BizumDetails = {
-  enabled: boolean;
-  recipientName?: string;
-  phoneNumber?: string;
-};
-
 type BankTransferDetails = {
   enabled: boolean;
   accountName?: string;
@@ -28,7 +22,13 @@ type BankTransferDetails = {
   bic?: string;
 };
 
-type PaymentMethod = "stripe" | "bizum" | "bank_transfer";
+type PaymentMethod = "bank_transfer";
+type CreatedOrder = {
+  orderId: string;
+  grandTotal: number;
+  trackingToken: string;
+  bankDetails: BankTransferDetails;
+};
 
 const emptyCustomer: Customer = {
   firstName: "",
@@ -43,26 +43,19 @@ export default function CartPage() {
   const { cart, removeFromCart, updateQuantity, subtotal, clearCart } =
     useCart();
   const [customer, setCustomer] = useState<Customer>(emptyCustomer);
-  const [bizumDetails, setBizumDetails] = useState<BizumDetails | null>(null);
   const [bankTransferDetails, setBankTransferDetails] =
     useState<BankTransferDetails | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("stripe");
+  const [paymentMethod] = useState<PaymentMethod>("bank_transfer");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [createdOrder, setCreatedOrder] = useState<CreatedOrder | null>(null);
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [proofLoading, setProofLoading] = useState(false);
+  const [proofMessage, setProofMessage] = useState("");
   const shippingCost = subtotal > 150 || cart.length === 0 ? 0 : 15;
   const grandTotal = subtotal + shippingCost;
 
   useEffect(() => {
-    fetch("/api/bizum")
-      .then(async (response) => {
-        if (!response.ok)
-          throw new Error(
-            "Die Verfügbarkeit von Bizum konnte nicht abgerufen werden.",
-          );
-        setBizumDetails(await response.json());
-      })
-      .catch(() => setBizumDetails({ enabled: false }));
-
     fetch("/api/bank-transfer")
       .then(async (response) => {
         if (!response.ok)
@@ -80,14 +73,15 @@ export default function CartPage() {
     setLoading(true);
     setMessage("");
     try {
-      const checkoutRoutes: Record<PaymentMethod, string> = {
-        stripe: "/api/checkout/stripe",
-        bizum: "/api/checkout/bizum",
-        bank_transfer: "/api/checkout/bank-transfer",
-      };
-      const response = await fetch(checkoutRoutes[paymentMethod], {
+      const idempotencyKey =
+        globalThis.crypto?.randomUUID?.() ||
+        `order-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const response = await fetch("/api/checkout/bank-transfer", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-idempotency-key": idempotencyKey,
+        },
         body: JSON.stringify({
           customer,
           items: cart.map(({ id, quantity }) => ({ id, quantity })),
@@ -98,32 +92,10 @@ export default function CartPage() {
         throw new Error(
           data.error || "Ihre Bestellung konnte nicht abgeschlossen werden.",
         );
-      if (paymentMethod === "stripe") {
-        if (!data.url)
-          throw new Error(
-            "Der Link zur Fortsetzung der Zahlung wurde nicht empfangen.",
-          );
-        window.location.assign(data.url);
-        return;
-      }
-
-      if (paymentMethod === "bizum") {
-        setMessage(
-          `Ihre Bestellung ${data.orderId} wurde registriert. Bitte überweisen Sie ${formatPrice(data.grandTotal)} per Bizum an ${data.bizumDetails.phoneNumber} (Empfänger: ${data.bizumDetails.recipientName}).`,
-        );
-      } else {
-        const { accountName, iban, bic } = data.bankDetails;
-        const details = [
-          accountName && `Kontoinhaber: ${accountName}`,
-          iban && `IBAN: ${iban}`,
-          bic && `BIC: ${bic}`,
-        ]
-          .filter(Boolean)
-          .join(" | ");
-        setMessage(
-          `Ihre Bestellung ${data.orderId} wurde registriert. Bitte überweisen Sie ${formatPrice(data.grandTotal)}${details ? ` an ${details}` : ". Kontaktieren Sie uns, um die Bankverbindung zu erhalten"}. Geben Sie dabei diese Bestellnummer an: ${data.orderId}.`,
-        );
-      }
+      setCreatedOrder(data);
+      setMessage(
+        `Ihre Bestellung ${data.orderId} wurde erfolgreich registriert.`,
+      );
       clearCart();
     } catch (error) {
       setMessage(
@@ -136,11 +108,79 @@ export default function CartPage() {
     }
   };
 
+  const uploadProof = async () => {
+    if (!createdOrder || !proofFile) {
+      setProofMessage("Bitte wählen Sie eine Datei aus.");
+      return;
+    }
+    setProofLoading(true);
+    setProofMessage("");
+    try {
+      const form = new FormData();
+      form.set("trackingToken", createdOrder.trackingToken);
+      form.set("file", proofFile);
+      const response = await fetch(
+        `/api/orders/${encodeURIComponent(createdOrder.orderId)}/proof`,
+        { method: "POST", body: form },
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      setProofMessage(data.message);
+    } catch (error) {
+      setProofMessage(
+        error instanceof Error
+          ? error.message
+          : "Der Zahlungsnachweis konnte nicht übermittelt werden.",
+      );
+    } finally {
+      setProofLoading(false);
+    }
+  };
+
   return (
     <main className="cart-page">
       <div className="cart-container">
         <h1 className="cart-page-title">Ihr Warenkorb</h1>
-        {cart.length === 0 ? (
+        {createdOrder ? (
+          <div className="empty-cart">
+            <h2>Vielen Dank für Ihre Bestellung</h2>
+            <p>
+              Ihre Bestellung <strong>{createdOrder.orderId}</strong> wurde
+              registriert.
+            </p>
+            <div className="bank-transfer-details">
+              <strong>Bankverbindung</strong>
+              <p><span>Kontoinhaber</span> {createdOrder.bankDetails.accountName}</p>
+              <p><span>IBAN</span> {createdOrder.bankDetails.iban}</p>
+              {createdOrder.bankDetails.bic && (
+                <p><span>BIC</span> {createdOrder.bankDetails.bic}</p>
+              )}
+              <p><span>Betrag</span> {formatPrice(createdOrder.grandTotal)}</p>
+              <p><span>Verwendungszweck</span> {createdOrder.orderId}</p>
+            </div>
+            <section className="checkout-customer">
+              <h2>Zahlungsnachweis senden</h2>
+              <p>PDF, JPG, JPEG oder PNG, maximal 5 MB.</p>
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                onChange={(event) => setProofFile(event.target.files?.[0] || null)}
+              />
+              <button
+                type="button"
+                className="btn-checkout"
+                onClick={() => void uploadProof()}
+                disabled={proofLoading || !proofFile}
+              >
+                {proofLoading ? "Wird gesendet..." : "Nachweis senden"}
+              </button>
+              {proofMessage && <p className="checkout-message">{proofMessage}</p>}
+            </section>
+            <Link href={`/suivi/${createdOrder.trackingToken}`} className="btn-primary-cart">
+              Status meiner Bestellung verfolgen
+            </Link>
+          </div>
+        ) : cart.length === 0 ? (
           <div className="empty-cart">
             {message && <p className="checkout-message">{message}</p>}
             <i className="fa-solid fa-basket-shopping empty-icon"></i>
@@ -268,64 +308,16 @@ export default function CartPage() {
                   <input
                     type="radio"
                     name="payment-method"
-                    value="stripe"
-                    checked={paymentMethod === "stripe"}
-                    onChange={() => setPaymentMethod("stripe")}
-                  />
-                  Kreditkarte
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="payment-method"
-                    value="bizum"
-                    checked={paymentMethod === "bizum"}
-                    disabled={!bizumDetails?.enabled}
-                    onChange={() => setPaymentMethod("bizum")}
-                  />
-                  Bizum
-                  {!bizumDetails?.enabled && " (derzeit nicht verfügbar)"}
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="payment-method"
                     value="bank_transfer"
                     checked={paymentMethod === "bank_transfer"}
                     disabled={!bankTransferDetails?.enabled}
-                    onChange={() => setPaymentMethod("bank_transfer")}
                   />
                   Banküberweisung
                   {!bankTransferDetails?.enabled &&
                     " (derzeit nicht verfügbar)"}
                 </label>
               </div>
-              {paymentMethod === "bizum" && bizumDetails?.enabled ? (
-                <div className="bank-transfer-details" role="status">
-                  <strong>Bizum-Daten</strong>
-                  {bizumDetails.recipientName && (
-                    <p>
-                      <span>Empfänger</span> {bizumDetails.recipientName}
-                    </p>
-                  )}
-                  {bizumDetails.phoneNumber && (
-                    <p>
-                      <span>Nummer</span> {bizumDetails.phoneNumber}
-                    </p>
-                  )}
-                  <p className="bank-transfer-reference">
-                    Schließen Sie die Zahlung über Bizum ab. Die Bestellung
-                    bleibt bis zur Überprüfung ausstehend.
-                  </p>
-                </div>
-              ) : paymentMethod === "bizum" ? (
-                <p className="checkout-message">
-                  {bizumDetails === null
-                    ? "Bizum-Daten werden abgerufen ..."
-                    : "Bizum ist noch nicht eingerichtet. Kontaktieren Sie uns, wenn Sie mit dieser Methode bestellen möchten."}
-                </p>
-              ) : paymentMethod === "bank_transfer" &&
-                bankTransferDetails?.enabled ? (
+              {bankTransferDetails?.enabled ? (
                 <div className="bank-transfer-details" role="status">
                   <strong>Bankverbindung</strong>
                   {bankTransferDetails.accountName && (
@@ -350,33 +342,23 @@ export default function CartPage() {
                     ist.
                   </p>
                 </div>
-              ) : paymentMethod === "bank_transfer" ? (
+              ) : (
                 <p className="checkout-message">
                   {bankTransferDetails === null
                     ? "Bankverbindung wird abgerufen ..."
                     : "Die Banküberweisung ist noch nicht eingerichtet. Kontaktieren Sie uns, um Ihre Bestellung abzuschließen."}
                 </p>
-              ) : null}
+              )}
               {message && <p className="checkout-message">{message}</p>}
               <button
                 className="btn-checkout"
                 type="submit"
                 disabled={
                   loading ||
-                  (paymentMethod === "bizum" && !bizumDetails?.enabled) ||
-                  (paymentMethod === "bank_transfer" &&
-                    !bankTransferDetails?.enabled)
+                  !bankTransferDetails?.enabled
                 }
               >
-                {loading
-                  ? "Wird bearbeitet ..."
-                  : `Bestellung aufgeben mit ${
-                      paymentMethod === "stripe"
-                        ? "Stripe"
-                        : paymentMethod === "bizum"
-                          ? "Bizum"
-                          : "Banküberweisung"
-                    }`}
+                {loading ? "Wird bearbeitet ..." : "Bestellung aufgeben"}
                 <i className="fa-solid fa-arrow-right"></i>
               </button>
             </div>
