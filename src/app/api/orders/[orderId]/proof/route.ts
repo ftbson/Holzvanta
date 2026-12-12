@@ -114,7 +114,7 @@ export async function POST(
         type: "payment_proof",
         orderId,
         title: "Preuve de paiement reçue",
-        message: `${order.firstName} ${order.lastName} · ${file.name} · ${formatEuros(order.grandTotal)} · ${submittedAt}`,
+        message: `${order.firstName} ${order.lastName} · ${formatEuros(order.grandTotal)} · ${formatDate(submittedAt)} · ${truncateFileName(file.name)}`,
         createdAt: submittedAt,
       });
     }
@@ -133,8 +133,25 @@ export async function POST(
 }
 
 function formatEuros(value: number) {
-  return new Intl.NumberFormat("de-DE", {
+  return new Intl.NumberFormat("fr-FR", {
     style: "currency",
     currency: "EUR",
   }).format(value);
+}
+
+function truncateFileName(fileName: string) {
+  if (fileName.length <= 32) return fileName;
+  const extensionIndex = fileName.lastIndexOf(".");
+  if (extensionIndex > 0) {
+    const extension = fileName.slice(extensionIndex);
+    return `${fileName.slice(0, 28 - extension.length)}...${extension}`;
+  }
+  return `${fileName.slice(0, 29)}...`;
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(value));
 }

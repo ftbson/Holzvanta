@@ -513,7 +513,13 @@ export default function AdminPage() {
           <div>
             {notifications.slice(0, 20).map((notification) => (
               <article key={notification.id} className={notification.readAt ? "admin-notification" : "admin-notification unread"}>
-                <strong>{notification.title}</strong>
+                <strong>
+                  {notification.type === "payment_proof"
+                    ? "Preuve de paiement reçue"
+                    : notification.type === "new_order"
+                      ? "Nouvelle commande reçue"
+                      : notification.title}
+                </strong>
                 <p>{notification.message}</p>
                 <small>{new Date(notification.createdAt).toLocaleString("fr-FR")}</small>
                 <div>

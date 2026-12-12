@@ -134,7 +134,7 @@ export async function POST(request: Request) {
       type: "new_order",
       orderId,
       title: "Nouvelle commande reçue",
-      message: `${customer.firstName.trim()} ${customer.lastName.trim()} · ${formatEuros(grandTotal)} · ${createdAt}`,
+      message: `${customer.firstName.trim()} ${customer.lastName.trim()} · ${formatEuros(grandTotal)} · ${formatDate(createdAt)}`,
       createdAt,
     });
 
@@ -174,8 +174,15 @@ export async function POST(request: Request) {
 }
 
 function formatEuros(value: number) {
-  return new Intl.NumberFormat("de-DE", {
+  return new Intl.NumberFormat("fr-FR", {
     style: "currency",
     currency: "EUR",
   }).format(value);
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(value));
 }

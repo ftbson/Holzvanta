@@ -397,6 +397,9 @@
 }
 
 .admin-notification {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
   border: 1px solid #e5e7eb;
   border-left: 4px solid #d1d5db;
   border-radius: 8px;
@@ -410,13 +413,29 @@
   background: #f0fdf4;
 }
 
+.admin-notification strong {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
 .admin-notification p {
   margin: 0.35rem 0;
   color: #374151;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .admin-notification small {
   color: #6b7280;
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .admin-notification div {
@@ -494,6 +513,15 @@
   color: #6b7280;
 }
 
+.admin-payment-settings,
+.admin-table-wrapper,
+.admin-container,
+.admin-header {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
 @media (max-width: 900px) {
   .admin-container {
     max-width: 100%;
@@ -569,10 +597,16 @@
 @media (max-width: 600px) {
   .admin-container {
     padding: 1.25rem 0.75rem;
+    width: 100%;
+    overflow-x: hidden;
   }
 
   .admin-header {
     align-items: stretch;
+  }
+
+  .admin-header .admin-btn-primary {
+    width: 100%;
   }
 
   .admin-header-title {
@@ -593,5 +627,24 @@
 
   .admin-analytics-dashboard {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-notification {
+    padding: 0.75rem;
+  }
+
+  .admin-notification div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-notification a,
+  .admin-notification button {
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  .admin-table td {
+    grid-template-columns: minmax(92px, 34%) minmax(0, 66%);
   }
 }
