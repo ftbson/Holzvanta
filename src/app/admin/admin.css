@@ -396,6 +396,48 @@
   font-size: 0.8rem;
 }
 
+.admin-notification {
+  border: 1px solid #e5e7eb;
+  border-left: 4px solid #d1d5db;
+  border-radius: 8px;
+  margin-top: 0.75rem;
+  padding: 0.85rem;
+  background: #ffffff;
+}
+
+.admin-notification.unread {
+  border-left-color: #166534;
+  background: #f0fdf4;
+}
+
+.admin-notification p {
+  margin: 0.35rem 0;
+  color: #374151;
+}
+
+.admin-notification small {
+  color: #6b7280;
+}
+
+.admin-notification div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.admin-notification a,
+.admin-notification button {
+  border: 0;
+  background: transparent;
+  color: #166534;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+}
+
 .admin-whatsapp-link {
   color: #166534;
   font-weight: 600;

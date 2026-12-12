@@ -141,6 +141,15 @@ export default function AdminPage() {
     };
   }, [isAuthenticated]);
 
+  useEffect(() => {
+    if (isAuthenticated !== true) return;
+    const interval = window.setInterval(
+      () => void loadNotifications(),
+      15_000,
+    );
+    return () => window.clearInterval(interval);
+  }, [isAuthenticated]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError("");
