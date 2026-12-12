@@ -113,7 +113,7 @@ export async function POST(
         id: randomUUID(),
         type: "payment_proof",
         orderId,
-        title: "Zahlungsnachweis eingegangen",
+        title: "Preuve de paiement reçue",
         message: `${order.firstName} ${order.lastName} · ${file.name} · ${formatEuros(order.grandTotal)} · ${submittedAt}`,
         createdAt: submittedAt,
       });

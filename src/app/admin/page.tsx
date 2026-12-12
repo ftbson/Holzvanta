@@ -500,36 +500,36 @@ export default function AdminPage() {
 
       <section className="admin-payment-settings">
         <div className="admin-header">
-          <h2>Benachrichtigungen <span className="admin-badge admin-badge-pending">{unreadCount} ungelesen</span></h2>
+          <h2>Notifications <span className="admin-badge admin-badge-pending">{unreadCount} non lues</span></h2>
           {unreadCount > 0 && (
             <button type="button" className="admin-btn-primary" onClick={() => void markNotificationRead()}>
-              Alle als gelesen markieren
+              Tout marquer comme lu
             </button>
           )}
         </div>
         {notifications.length === 0 ? (
-          <p>Keine Benachrichtigungen vorhanden.</p>
+          <p>Aucune notification disponible.</p>
         ) : (
           <div>
             {notifications.slice(0, 20).map((notification) => (
               <article key={notification.id} className={notification.readAt ? "admin-notification" : "admin-notification unread"}>
                 <strong>{notification.title}</strong>
                 <p>{notification.message}</p>
-                <small>{new Date(notification.createdAt).toLocaleString("de-DE")}</small>
+                <small>{new Date(notification.createdAt).toLocaleString("fr-FR")}</small>
                 <div>
                   {notification.orderId && (
                     <a href={`/admin#order-${notification.orderId}`} onClick={() => void loadOrders()}>
-                      Bestellung öffnen
+                      Ouvrir la commande
                     </a>
                   )}
                   {notification.type === "payment_proof" && (
                     <a href={`/api/admin/orders/${encodeURIComponent(notification.orderId)}/proof`} target="_blank" rel="noopener noreferrer">
-                      Zahlungsnachweis öffnen
+                      Ouvrir la preuve
                     </a>
                   )}
                   {!notification.readAt && (
                     <button type="button" onClick={() => void markNotificationRead(notification.id)}>
-                      Als gelesen markieren
+                      Marquer comme lue
                     </button>
                   )}
                 </div>
@@ -562,16 +562,16 @@ export default function AdminPage() {
             <tbody>
               {orders.map((order) => (
                 <tr key={order.id} id={`order-${order.id}`}>
-                  <td className="admin-order-id">{order.id}</td>
-                  <td>
+                  <td className="admin-order-id" data-label="N° de commande">{order.id}</td>
+                  <td data-label="Client">
                     <strong>
                       {order.firstName} {order.lastName}
                     </strong>
                     <br />
                     <span className="admin-customer-sub">{order.country}</span>
                   </td>
-                  <td>{order.streetAddress}</td>
-                  <td>
+                  <td data-label="Adresse">{order.streetAddress}</td>
+                  <td data-label="Contact">
                     <a
                       href={`https://wa.me/${order.whatsapp.replace(/[^0-9]/g, "")}`}
                       target="_blank"
@@ -583,34 +583,36 @@ export default function AdminPage() {
                     <br />
                     <span className="admin-customer-sub">{order.email}</span>
                   </td>
-                  <td className="admin-price">
+                  <td className="admin-price" data-label="Montant total">
                     € {order.grandTotal.toFixed(2)}
                   </td>
-                  <td>
-                    <strong>Banküberweisung</strong>
+                  <td data-label="Paiement">
+                    <strong>Virement bancaire</strong>
                     <br />
                     <span
                       className={`admin-badge admin-badge-${order.paymentStatus}`}
                     >
                       {order.paymentStatus === "paid"
-                        ? "Zahlung bestätigt"
+                        ? "Paiement confirmé"
                         : order.paymentStatus === "proof_submitted"
-                          ? "Nachweis eingereicht"
+                          ? "Preuve envoyée"
                           : order.paymentStatus === "rejected"
-                            ? "Nachweis abgelehnt"
-                            : "Zahlung ausstehend"}
+                            ? "Preuve refusée"
+                            : "Paiement en attente"}
                     </span>
                     <br />
-                    <a
-                      href={`/api/admin/orders/${encodeURIComponent(order.id)}/proof`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Zahlungsnachweis öffnen
-                    </a>
+                    {order.paymentStatus !== "pending" && (
+                      <a
+                        href={`/api/admin/orders/${encodeURIComponent(order.id)}/proof`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Consulter la preuve
+                      </a>
+                    )}
                     <select
                       className="admin-order-status"
-                      aria-label={`Zahlungsstatus der Bestellung ${order.id}`}
+                      aria-label={`Statut du paiement de la commande ${order.id}`}
                       value={order.paymentStatus}
                       disabled={updatingOrderId === order.id}
                       onChange={(event) =>
@@ -621,16 +623,16 @@ export default function AdminPage() {
                         )
                       }
                     >
-                      <option value="pending">Zahlung ausstehend</option>
-                      <option value="proof_submitted">Nachweis eingereicht</option>
-                      <option value="paid">Zahlung bestätigt</option>
-                      <option value="rejected">Nachweis abgelehnt</option>
+                      <option value="pending">Paiement en attente</option>
+                      <option value="proof_submitted">Preuve envoyée</option>
+                      <option value="paid">Paiement confirmé</option>
+                      <option value="rejected">Preuve refusée</option>
                     </select>
                   </td>
-                  <td>
+                  <td data-label="Date">
                     {new Date(order.createdAt).toLocaleDateString("fr-CH")}
                   </td>
-                  <td>
+                  <td data-label="Statut">
                     <select
                       className="admin-order-status"
                       aria-label={`Statut de la commande ${order.id}`}
@@ -638,16 +640,16 @@ export default function AdminPage() {
                       disabled={updatingOrderId === order.id}
                       onChange={(event) => void updateOrderStatus(order.id, event.target.value)}
                     >
-                      <option value="pending">Zahlung ausstehend</option>
-                      <option value="processing">In Bearbeitung</option>
-                      <option value="shipped">Versendet</option>
-                      <option value="delivered">Zugestellt</option>
-                      <option value="cancelled">Storniert</option>
+                      <option value="pending">En attente</option>
+                      <option value="processing">En préparation</option>
+                      <option value="shipped">Expédiée</option>
+                      <option value="delivered">Livrée</option>
+                      <option value="cancelled">Annulée</option>
                     </select>
                     <input
                       className="admin-order-status"
-                      aria-label={`Sendungsnummer der Bestellung ${order.id}`}
-                      placeholder="Sendungsnummer"
+                      aria-label={`Numéro de suivi de la commande ${order.id}`}
+                      placeholder="Numéro de suivi"
                       defaultValue={order.trackingNumber || ""}
                       onBlur={(event) =>
                         void updateOrderStatus(

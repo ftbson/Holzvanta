@@ -133,7 +133,7 @@ export async function POST(request: Request) {
       id: randomUUID(),
       type: "new_order",
       orderId,
-      title: "Neue Bestellung eingegangen",
+      title: "Nouvelle commande reçue",
       message: `${customer.firstName.trim()} ${customer.lastName.trim()} · ${formatEuros(grandTotal)} · ${createdAt}`,
       createdAt,
     });
