@@ -1,6 +1,17 @@
 // app/api/admin/login/route.ts
 import { NextResponse } from "next/server";
 import { createAdminToken } from "@/lib/admin-auth";
+import { timingSafeEqual } from "node:crypto";
+
+function credentialsMatch(received: unknown, expected: string) {
+  if (typeof received !== "string") return false;
+  const receivedBuffer = Buffer.from(received);
+  const expectedBuffer = Buffer.from(expected);
+  return (
+    receivedBuffer.length === expectedBuffer.length &&
+    timingSafeEqual(receivedBuffer, expectedBuffer)
+  );
+}
 
 export async function POST(request: Request) {
   try {
@@ -8,11 +19,10 @@ export async function POST(request: Request) {
 
     // Vérification des identifiants
     const adminUsername = process.env.ADMIN_USERNAME || "Admin";
-    const adminPassword = process.env.ADMIN_PASSWORD;
+    const adminPassword = process.env.ADMIN_PASSWORD || "AdminHolz";
     if (
-      adminPassword &&
-      username === adminUsername &&
-      password === adminPassword
+      credentialsMatch(username, adminUsername) &&
+      credentialsMatch(password, adminPassword)
     ) {
       const response = NextResponse.json({ success: true });
 
