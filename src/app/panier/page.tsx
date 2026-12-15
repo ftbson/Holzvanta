@@ -6,6 +6,32 @@ import { useEffect, useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { formatPrice } from "@/lib/format-price";
 
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (error) {
+      console.error("Failed to copy:", error);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className={`copy-btn ${copied ? "copied" : ""}`}
+      onClick={handleCopy}
+      aria-label={copied ? `${label} copié` : `Copier ${label}`}
+      title={copied ? "Copié !" : `Copier ${label}`}
+    >
+      <i className={copied ? "fa-solid fa-check" : "fa-regular fa-copy"}></i>
+    </button>
+  );
+}
+
 type Customer = {
   firstName: string;
   lastName: string;
@@ -150,13 +176,36 @@ export default function CartPage() {
             </p>
             <div className="bank-transfer-details">
               <strong>Bankverbindung</strong>
-              <p><span>Kontoinhaber</span> {createdOrder.bankDetails.accountName}</p>
-              <p><span>IBAN</span> {createdOrder.bankDetails.iban}</p>
+              <p>
+                <span>Kontoinhaber</span>{" "}
+                {createdOrder.bankDetails.accountName || "—"}
+                {createdOrder.bankDetails.accountName && (
+                  <CopyButton
+                    text={createdOrder.bankDetails.accountName}
+                    label="Kontoinhaber"
+                  />
+                )}
+              </p>
+              <p>
+                <span>IBAN</span>{" "}
+                {createdOrder.bankDetails.iban || "—"}
+                {createdOrder.bankDetails.iban && (
+                  <CopyButton text={createdOrder.bankDetails.iban} label="IBAN" />
+                )}
+              </p>
               {createdOrder.bankDetails.bic && (
-                <p><span>BIC</span> {createdOrder.bankDetails.bic}</p>
+                <p>
+                  <span>BIC</span>{" "}
+                  {createdOrder.bankDetails.bic}
+                  <CopyButton text={createdOrder.bankDetails.bic} label="BIC" />
+                </p>
               )}
               <p><span>Betrag</span> {formatPrice(createdOrder.grandTotal)}</p>
-              <p><span>Verwendungszweck</span> {createdOrder.orderId}</p>
+              <p>
+                <span>Verwendungszweck</span>{" "}
+                {createdOrder.orderId}
+                <CopyButton text={createdOrder.orderId} label="Bestellnummer" />
+              </p>
             </div>
             <section className="checkout-customer">
               <h2>Zahlungsnachweis senden</h2>
@@ -324,16 +373,24 @@ export default function CartPage() {
                     <p>
                       <span>Kontoinhaber</span>{" "}
                       {bankTransferDetails.accountName}
+                      <CopyButton
+                        text={bankTransferDetails.accountName}
+                        label="Kontoinhaber"
+                      />
                     </p>
                   )}
                   {bankTransferDetails.iban && (
                     <p>
-                      <span>IBAN</span> {bankTransferDetails.iban}
+                      <span>IBAN</span>{" "}
+                      {bankTransferDetails.iban}
+                      <CopyButton text={bankTransferDetails.iban} label="IBAN" />
                     </p>
                   )}
                   {bankTransferDetails.bic && (
                     <p>
-                      <span>BIC</span> {bankTransferDetails.bic}
+                      <span>BIC</span>{" "}
+                      {bankTransferDetails.bic}
+                      <CopyButton text={bankTransferDetails.bic} label="BIC" />
                     </p>
                   )}
                   <p className="bank-transfer-reference">

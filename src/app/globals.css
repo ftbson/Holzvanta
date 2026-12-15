@@ -2024,6 +2024,57 @@ a {
   border-top: 1px dashed rgba(107, 88, 66, 0.25);
 }
 
+/* Copy Button Styles */
+.bank-transfer-details p {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--color-wood, #8b5a2b);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.copy-btn:hover {
+  background: rgba(139, 90, 43, 0.15);
+  color: var(--color-wood, #8b5a2b);
+  transform: scale(1.1);
+}
+
+.copy-btn.copied {
+  color: #16a34a;
+}
+
+.copy-btn.copied:hover {
+  background: rgba(22, 163, 74, 0.15);
+  color: #16a34a;
+}
+
+.copy-btn:focus-visible {
+  outline: 2px solid var(--color-wood, #8b5a2b);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .copy-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
+
 .checkout-message {
   margin-bottom: 1.25rem;
   color: #166534;
